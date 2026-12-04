@@ -30,21 +30,32 @@
             <!-- STUDENT PROFILE -->
             <section class="min-w-0 p-6 lg:p-7">
               <!-- Section heading -->
-              <div class="mb-6 flex items-center gap-2">
-                <span
-                  class="flex size-8 items-center justify-center rounded-lg bg-surface-gray-2 text-ink-gray-7"
-                >
-                  <span class="lucide-user-round size-4" />
-                </span>
+              <div class="mb-6 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="flex size-8 items-center justify-center rounded-lg bg-surface-gray-2 text-ink-gray-7"
+                  >
+                    <span class="lucide-user-round size-4" />
+                  </span>
 
-                <div>
-                  <p class="text-xs font-semibold uppercase tracking-wider text-ink-gray-5">
-                    Student information
-                  </p>
-                  <p class="text-xs text-ink-gray-4">
-                    Personal and academic details
-                  </p>
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-ink-gray-5">
+                      Student information
+                    </p>
+                    <p class="text-xs text-ink-gray-4">
+                      Personal and academic details
+                    </p>
+                  </div>
                 </div>
+
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  icon-left="lucide-pencil"
+                  label="Edit"
+                  :disabled="!s"
+                  @click="showEditStudent = true"
+                />
               </div>
 
               <!-- Loading -->
@@ -516,6 +527,13 @@
         @saved="refreshAfterGoalSaved"
       />
 
+      <!-- Edit Student Dialog -->
+      <AddStudentDialog
+        v-model:open="showEditStudent"
+        :student="s"
+        @saved="student.reload()"
+      />
+
     </main>
 
     <!-- Footer -->
@@ -545,7 +563,7 @@ import StudentPhoto from '../components/StudentPhoto.vue'
 import AddActivityDialog from '../components/AddActivityDialog.vue'
 import AddGoalDialog from '../components/AddGoalDialog.vue'
 import NotMentor from '../components/NotMentor.vue'
-
+import AddStudentDialog from '../components/AddStudentDialog.vue'
 import { session } from '../session'
 
 const props = defineProps({
@@ -590,6 +608,8 @@ const showGoalHistory = ref(false)
 // Progress update state
 const updatingProgress = ref(false)
 
+// Edit student dialog
+const showEditStudent = ref(false)
 // Check whether the goal is completed.
 // This also handles older records where is_closed may not be set.
 function isGoalCompleted(goalRecord) {

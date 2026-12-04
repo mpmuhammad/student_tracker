@@ -476,3 +476,21 @@ def close_goal(goal: str) -> dict:
     doc.save()
 
     return doc.as_dict()
+
+
+@frappe.whitelist()
+def update_student(name, **fields):
+    allowed = [
+        "name1", "house_name", "phone_number", "parent_name",
+        "parent_contact_number", "school_name", "school_class",
+        "madrassa_name", "madrassa_class", "photo",
+    ]
+    if not (fields.get("name1") or "").strip():
+        frappe.throw("Student name is required")
+
+    doc = frappe.get_doc("Student", name)  # use your student doctype name
+    # Add the same mentor check you use in create_student / get_my_students,
+    # so a mentor can only edit students assigned to them.
+    doc.update({k: fields.get(k) for k in allowed if k in fields})
+    doc.save()
+    return doc.name

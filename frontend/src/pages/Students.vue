@@ -1,4 +1,3 @@
-
 <template>
   <NotMentor v-if="!session.isMentor" />
   <div v-else class="flex min-h-screen flex-col">
@@ -29,7 +28,7 @@
             icon-left="lucide-user-plus"
             label="Add Student"
             class="w-full sm:w-auto"
-            @click="showStudentDialog = true"
+            @click="openAddStudent"
           />
 
           <div class="flex gap-2 sm:w-80">
@@ -108,12 +107,23 @@
             />
 
             <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2">
               <router-link
                 :to="{ name: 'Student', params: { name: s.name } }"
                 class="block truncate text-lg font-semibold hover:underline"
               >
                 {{ s.name1 || s.name }}
               </router-link>
+
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="lucide-pencil"
+                tooltip="Edit student"
+                class="shrink-0"
+                @click="openEditStudent(s)"
+              />
+              </div>
 
               <div class="text-xs text-ink-gray-5">
                 {{ s.name }}
@@ -346,6 +356,7 @@
       <!-- Add Student dialog -->
       <AddStudentDialog
         v-model:open="showStudentDialog"
+        :student="editingStudent"
         @saved="students.reload()"
       />
 
@@ -429,6 +440,17 @@ const filtered = computed(() => {
 
 // Add Student dialog
 const showStudentDialog = ref(false)
+const editingStudent = ref(null)
+
+function openAddStudent() {
+  editingStudent.value = null
+  showStudentDialog.value = true
+}
+
+function openEditStudent(student) {
+  editingStudent.value = student
+  showStudentDialog.value = true
+}
 
 // Activity dialog
 const showAdd = ref(false)

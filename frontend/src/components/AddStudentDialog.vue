@@ -1,6 +1,5 @@
-
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   Button,
   Dialog,
@@ -14,6 +13,13 @@ import {
 const open = defineModel('open', { default: false })
 const emit = defineEmits(['saved'])
 
+// Pass a student object to edit; leave null to add a new student
+const props = defineProps({
+  student: { type: Object, default: null },
+})
+
+const isEdit = computed(() => !!props.student?.name)
+
 const name1 = ref('')
 const houseName = ref('')
 const phoneNumber = ref('')
@@ -21,6 +27,7 @@ const parentName = ref('')
 const parentContactNumber = ref('')
 const schoolName = ref('')
 const schoolClass = ref('')
+
 const madrassaName = ref('')
 const madrassaClass = ref('')
 const photo = ref('')
@@ -42,30 +49,58 @@ function resetForm() {
   photo.value = ''
 }
 
+function fillForm(student) {
+  name1.value = student.name1 || ''
+  houseName.value = student.house_name || ''
+  phoneNumber.value = student.phone_number || ''
+  parentName.value = student.parent_name || ''
+  parentContactNumber.value = student.parent_contact_number || ''
+  schoolName.value = student.school_name || ''
+  schoolClass.value = student.school_class || ''
+  madrassaName.value = student.madrassa_name || ''
+  madrassaClass.value = student.madrassa_class || ''
+  photo.value = student.photo || ''
+}
+
+async function fetchClasses(filters) {
+  return await call('frappe.client.get_list', {
+    doctype: 'Class',
+    fields: ['name'],
+    filters,
+    limit_page_length: 0,
+  })
+}
+
 async function loadClasses() {
   loadingClasses.value = true
 
   try {
-    const result = await call('frappe.client.get_list', {
-      doctype: 'Class',
-      fields: ['name'],
-      filters: {
-        enabled: 1,
-      },
-      limit_page_length: 100,
-    })
+    let result
+    try {
+      result = await fetchClasses({ enabled: 1 })
+    } catch (error) {
+      // Class doctype may not have an "enabled" field - retry without the filter
+      console.warn('Class list with enabled filter failed, retrying without it', error)
+      result = await fetchClasses({})
+    }
+
+    result = Array.isArray(result) ? result : []
 
     // Sort naturally: Class 1, Class 2 ... Class 12
     result.sort((a, b) => {
       const numberA = Number(a.name.match(/\d+/)?.[0] || 0)
       const numberB = Number(b.name.match(/\d+/)?.[0] || 0)
-      return numberA - numberB
+      return numberA - numberB || a.name.localeCompare(b.name)
     })
 
     classOptions.value = result.map((item) => ({
       label: item.name,
       value: item.name,
     }))
+
+    if (!classOptions.value.length) {
+      console.warn('No Class records returned (check records exist and user has read permission)')
+    }
   } catch (error) {
     toast.error('Failed to load classes')
     console.error(error)
@@ -74,12 +109,17 @@ async function loadClasses() {
   }
 }
 
-watch(open, (value) => {
-  if (value) {
-    resetForm()
-    loadClasses()
-  }
-})
+watch(
+  open,
+  (value) => {
+    if (value) {
+      if (isEdit.value) fillForm(props.student)
+      else resetForm()
+      loadClasses()
+    }
+  },
+  { immediate: true } // also run if the dialog is already open when mounted
+)
 
 function handlePhotoUpload(file) {
   photo.value = file.file_url
@@ -100,25 +140,38 @@ async function submit() {
 
   saving.value = true
 
-  try {
-    await call('student_tracker.api.create_student', {
-      name1: name1.value,
-      house_name: houseName.value,
-      phone_number: phoneNumber.value,
-      parent_name: parentName.value,
-      parent_contact_number: parentContactNumber.value,
-      school_name: schoolName.value,
-      school_class: schoolClass.value,
-      madrassa_name: madrassaName.value,
-      madrassa_class: madrassaClass.value,
-      photo: photo.value,
-    })
+  const data = {
+    name1: name1.value,
+    house_name: houseName.value,
+    phone_number: phoneNumber.value,
+    parent_name: parentName.value,
+    parent_contact_number: parentContactNumber.value,
+    school_name: schoolName.value,
+    school_class: schoolClass.value,
+    madrassa_name: madrassaName.value,
+    madrassa_class: madrassaClass.value,
+    photo: photo.value,
+  }
 
-    toast.success('Student added successfully')
+  try {
+    if (isEdit.value) {
+      await call('student_tracker.api.update_student', {
+        name: props.student.name,
+        ...data,
+      })
+      toast.success('Student updated successfully')
+    } else {
+      await call('student_tracker.api.create_student', data)
+      toast.success('Student added successfully')
+    }
+
     open.value = false
     emit('saved')
   } catch (error) {
-    toast.error(error.messages?.[0] || 'Failed to add student')
+    toast.error(
+      error.messages?.[0] ||
+        (isEdit.value ? 'Failed to update student' : 'Failed to add student')
+    )
   } finally {
     saving.value = false
   }
@@ -126,7 +179,7 @@ async function submit() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Add Student">
+  <Dialog v-model:open="open" :title="isEdit ? 'Edit Student' : 'Add Student'">
     <div class="space-y-0">
 
       <!-- Student Photo -->
@@ -267,7 +320,7 @@ async function submit() {
               v-model="schoolClass"
               :options="classOptions"
               :disabled="loadingClasses"
-              placeholder="Select school class"
+              :placeholder="loadingClasses ? 'Loading classes...' : 'Select school class'"
             />
           </div>
 
@@ -277,7 +330,7 @@ async function submit() {
               v-model="madrassaClass"
               :options="classOptions"
               :disabled="loadingClasses"
-              placeholder="Select madrassa class"
+              :placeholder="loadingClasses ? 'Loading classes...' : 'Select madrassa class'"
             />
           </div>
         </div>
@@ -296,7 +349,7 @@ async function submit() {
           :disabled="saving"
           @click="submit"
         >
-          Save Student
+          {{ isEdit ? 'Update Student' : 'Save Student' }}
         </Button>
       </div>
     </template>
